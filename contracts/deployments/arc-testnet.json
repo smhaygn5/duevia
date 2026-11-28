@@ -1,11 +1,11 @@
 {
   "network": "Arc Testnet",
   "chainId": 5042002,
-  "factoryAddress": "0x3dD1bD81Fec539Aa3135Ba0E9Aa8c7b75aA0f56a",
+  "factoryAddress": "0xE7ad0467f6Da99E53F8B2a594D0576Ea5AE5fa58",
   "usdcAddress": "0x3600000000000000000000000000000000000000",
-  "deploymentTransaction": "0xaf2f5e03d20a40c94d64f47bae3b77d126b07750e87851001f569dc976897eba",
-  "blockNumber": 71946539,
-  "blockTimestamp": "2026-11-11T22:15:30.000Z",
-  "factoryExplorerUrl": "https://testnet.arcscan.app/address/0x3dD1bD81Fec539Aa3135Ba0E9Aa8c7b75aA0f56a",
-  "transactionExplorerUrl": "https://testnet.arcscan.app/tx/0xaf2f5e03d20a40c94d64f47bae3b77d126b07750e87851001f569dc976897eba"
+  "deploymentTransaction": "0x36a5e3771461a6fd74af6e662b36da141bc07b29604bbab15f0121a5afeb691d",
+  "blockNumber": 74619139,
+  "blockTimestamp": "2026-11-28T22:16:51.000Z",
+  "factoryExplorerUrl": "https://testnet.arcscan.app/address/0xE7ad0467f6Da99E53F8B2a594D0576Ea5AE5fa58",
+  "transactionExplorerUrl": "https://testnet.arcscan.app/tx/0x36a5e3771461a6fd74af6e662b36da141bc07b29604bbab15f0121a5afeb691d"
 }
