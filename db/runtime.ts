@@ -144,6 +144,7 @@ export function ensureRuntimeSchema() {
         acceptance_checklist TEXT NOT NULL DEFAULT '[]',
         revisions_used INTEGER DEFAULT 0 NOT NULL,
         state TEXT DEFAULT 'pending' NOT NULL,
+        released_amount_minor TEXT NOT NULL DEFAULT '0',
         released_tx_hash TEXT,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
@@ -236,6 +237,7 @@ export function ensureRuntimeSchema() {
 async function ensureMilestoneColumns(db: D1Database) {
   await ensureMilestoneColumn(db, "dependency_position", "INTEGER");
   await ensureMilestoneColumn(db, "acceptance_checklist", "TEXT NOT NULL DEFAULT '[]'");
+  await ensureMilestoneColumn(db, "released_amount_minor", "TEXT NOT NULL DEFAULT '0'");
   await ensureDisputeEventColumns(db);
   await ensureChangeOrderColumns(db);
 }

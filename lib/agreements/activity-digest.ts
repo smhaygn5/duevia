@@ -22,6 +22,7 @@ const deliveryTypes = new Set([
 const settlementTypes = new Set([
   "agreement.funded",
   "milestone.released",
+  "milestone.partially_released",
   "agreement.refunded",
   "agreement.cancelled",
 ]);

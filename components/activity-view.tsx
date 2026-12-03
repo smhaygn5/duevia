@@ -124,12 +124,12 @@ function describeActivity(activity: DashboardActivity): DisplayActivity {
         : "Funding was verified on Arc Testnet.",
     };
   }
-  if (activity.type === "milestone.released") {
+  if (activity.type === "milestone.released" || activity.type === "milestone.partially_released") {
     return {
       ...base,
       type: "settlement",
       icon: ArrowDownToLine,
-      title: "Milestone released",
+      title: activity.type === "milestone.partially_released" ? "Partial milestone release" : "Milestone released",
       detail: amount
         ? `${amount} USDC was verified as released on Arc Testnet.`
         : "A milestone release was verified on Arc Testnet.",

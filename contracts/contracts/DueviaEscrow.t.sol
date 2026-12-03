@@ -206,6 +206,42 @@ contract DueviaEscrowTest is Test {
     escrow.setPayoutRecipient(address(escrow));
   }
 
+  function test_ClientCanPartiallyReleaseAndLaterSettleTheRemainder() public {
+    _fund();
+    _startAndSubmit(0, "partial-delivery");
+
+    uint256 partialAmount = 250e6;
+    vm.prank(client);
+    escrow.approvePartialRelease(0, partialAmount);
+
+    assertEq(escrow.milestoneReleasedAmount(0), partialAmount);
+    assertEq(escrow.releasedAmount(), partialAmount);
+    assertEq(escrow.lockedAmount(), TOTAL_AMOUNT - partialAmount);
+    assertEq(usdc.balanceOf(provider), partialAmount);
+    assertEq(uint256(escrow.currentMilestone()), 0);
+
+    vm.prank(client);
+    escrow.approveAndRelease(0);
+
+    assertEq(escrow.milestoneReleasedAmount(0), FIRST_AMOUNT);
+    assertEq(escrow.releasedAmount(), FIRST_AMOUNT);
+    assertEq(usdc.balanceOf(provider), FIRST_AMOUNT);
+    assertEq(uint256(escrow.currentMilestone()), 1);
+  }
+
+  function test_PartialReleaseRejectsZeroOrTheFullRemainingAmount() public {
+    _fund();
+    _startAndSubmit(0, "partial-guard");
+
+    vm.expectRevert(DueviaEscrow.InvalidReleaseAmount.selector);
+    vm.prank(client);
+    escrow.approvePartialRelease(0, 0);
+
+    vm.expectRevert(DueviaEscrow.InvalidReleaseAmount.selector);
+    vm.prank(client);
+    escrow.approvePartialRelease(0, FIRST_AMOUNT);
+  }
+
   function test_TimeoutCannotBeClaimedEarly() public {
     _fund();
     _startAndSubmit(0, "valid-work");

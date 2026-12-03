@@ -54,6 +54,7 @@ contract DueviaEscrow is ReentrancyGuard {
   error WorkAlreadyStarted();
   error TokenTransferMismatch();
   error InvalidPayoutRecipient();
+  error InvalidReleaseAmount();
 
   IERC20 public immutable usdc;
   address public immutable client;
@@ -72,6 +73,7 @@ contract DueviaEscrow is ReentrancyGuard {
 
   Milestone[] private milestones;
   mapping(uint256 milestoneIndex => uint64 deadline) private revisionDeadlines;
+  mapping(uint256 milestoneIndex => uint256 amount) public milestoneReleasedAmount;
 
   event AgreementFunded(bytes32 indexed agreementRef, uint256 amount);
   event MilestoneStarted(
@@ -93,6 +95,12 @@ contract DueviaEscrow is ReentrancyGuard {
     bytes32 indexed agreementRef,
     uint256 indexed milestoneIndex,
     uint256 amount
+  );
+  event MilestonePartiallyReleased(
+    bytes32 indexed agreementRef,
+    uint256 indexed milestoneIndex,
+    uint256 amount,
+    uint256 remainingAmount
   );
   event PayoutRecipientUpdated(
     bytes32 indexed agreementRef,
@@ -320,6 +328,31 @@ contract DueviaEscrow is ReentrancyGuard {
     _release(milestoneIndex);
   }
 
+  /// @notice Releases an approved portion while keeping the remaining milestone
+  ///         amount in escrow for the same review cycle.
+  /// @dev A partial release never advances the sequential milestone cursor.
+  function approvePartialRelease(
+    uint256 milestoneIndex,
+    uint256 amount
+  ) external onlyClient whenOperational nonReentrant {
+    if (milestoneIndex != currentMilestone) revert NotCurrentMilestone();
+    Milestone storage milestone = milestones[milestoneIndex];
+    if (milestone.state != MilestoneState.Submitted) revert InvalidState();
+
+    uint256 remaining = milestone.amount - milestoneReleasedAmount[milestoneIndex];
+    if (amount == 0 || amount >= remaining) revert InvalidReleaseAmount();
+
+    milestoneReleasedAmount[milestoneIndex] += amount;
+    releasedAmount += amount;
+    usdc.safeTransfer(payoutRecipient, amount);
+    emit MilestonePartiallyReleased(
+      agreementRef,
+      milestoneIndex,
+      amount,
+      remaining - amount
+    );
+  }
+
   function claimTimeoutRelease(
     uint256 milestoneIndex
   ) external onlyProvider whenOperational nonReentrant {
@@ -393,8 +426,9 @@ contract DueviaEscrow is ReentrancyGuard {
 
   function _release(uint256 milestoneIndex) private {
     Milestone storage milestone = milestones[milestoneIndex];
-    uint256 amount = milestone.amount;
+    uint256 amount = milestone.amount - milestoneReleasedAmount[milestoneIndex];
     milestone.state = MilestoneState.Released;
+    milestoneReleasedAmount[milestoneIndex] = milestone.amount;
     releasedAmount += amount;
     ++currentMilestone;
 

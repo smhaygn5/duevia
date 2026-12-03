@@ -15,7 +15,7 @@ USDC stage by stage.
 - client- or provider-created agreements with private invitation links
 - one ownerless escrow factory and one isolated escrow per accepted agreement
 - a confirmed Arc Testnet factory at
-  `0x3dD1bD81Fec539Aa3135Ba0E9Aa8c7b75aA0f56a`
+  `0xE7ad0467f6Da99E53F8B2a594D0576Ea5AE5fa58`
 - exact client-only funding, provider-only delivery, and client-only approval
 - Circle App Kit Bridge execution from supported testnets to Arc
 - Circle Gateway Unified Balance estimation and execution alongside direct Arc
@@ -24,6 +24,8 @@ USDC stage by stage.
 - SHA-256 file proofs and keccak256 onchain submission proofs
 - mutual cancellation, pre-work cancellation, deadline refund, and provider
   timeout release paths
+- client-approved partial milestone releases, keeping the outstanding balance
+  locked until it is later approved, revised, or recovered
 - wallet-signed dispute rooms with milestone context, HTTPS evidence links,
   local SHA-256 file proofs, and counterparty-approved resolution records
 - Arc transaction synchronization, human-readable activity, and verifiable
@@ -65,6 +67,10 @@ this release with production funds.
 
 Production deployment:
 `https://duevia.vercel.app`
+
+Partial releases are feature-gated with `NEXT_PUBLIC_DUEVIA_PARTIAL_RELEASES`.
+Keep it `false` until the partial-release escrow factory is deployed and the
+factory address is configured for the environment.
 
 Public repository:
 `https://github.com/smhaygn5/duevia`

@@ -35,7 +35,9 @@ export async function GET(request: NextRequest) {
         } catch {
           detail = {};
         }
-        const amountMinor = row.milestone_amount_minor ?? String(detail.refundedAmountMinor ?? detail.releasedAmountMinor ?? detail.amountMinor ?? "0");
+        const amountMinor = row.type === "milestone.partially_released"
+          ? String(detail.amountMinor ?? "0")
+          : row.milestone_amount_minor ?? String(detail.refundedAmountMinor ?? detail.releasedAmountMinor ?? detail.amountMinor ?? "0");
         return {
           txHash: row.tx_hash,
           title: receiptTitle(row.type),

@@ -38,11 +38,13 @@ export const dueviaEscrowAbi = parseAbi([
   "error WorkAlreadyStarted()",
   "error TokenTransferMismatch()",
   "error InvalidPayoutRecipient()",
+  "error InvalidReleaseAmount()",
   "event AgreementFunded(bytes32 indexed agreementRef, uint256 amount)",
   "event MilestoneStarted(bytes32 indexed agreementRef, uint256 indexed milestoneIndex)",
   "event MilestoneSubmitted(bytes32 indexed agreementRef, uint256 indexed milestoneIndex, bytes32 indexed submissionRef, uint64 reviewDeadline)",
   "event ChangesRequested(bytes32 indexed agreementRef, uint256 indexed milestoneIndex, uint8 revisionsUsed)",
   "event MilestoneReleased(bytes32 indexed agreementRef, uint256 indexed milestoneIndex, uint256 amount)",
+  "event MilestonePartiallyReleased(bytes32 indexed agreementRef, uint256 indexed milestoneIndex, uint256 amount, uint256 remainingAmount)",
   "event PayoutRecipientUpdated(bytes32 indexed agreementRef, address indexed previousRecipient, address indexed nextRecipient)",
   "event CancellationApproval(bytes32 indexed agreementRef, address indexed party, bool approved)",
   "event AgreementSettled(bytes32 indexed agreementRef, uint8 state, uint256 releasedAmount, uint256 refundedAmount)",
@@ -57,12 +59,14 @@ export const dueviaEscrowAbi = parseAbi([
   "function milestoneCount() view returns (uint256)",
   "function getMilestone(uint256 index) view returns (bytes32 milestoneRef, uint256 amount, uint64 dueDate, uint32 reviewWindow, uint8 revisionLimit, uint8 revisionsUsed, uint64 submittedAt, uint8 state)",
   "function revisionDeadline(uint256 index) view returns (uint64)",
+  "function milestoneReleasedAmount(uint256 index) view returns (uint256)",
   "function fund()",
   "function setPayoutRecipient(address nextRecipient)",
   "function startCurrentMilestone()",
   "function submit(uint256 milestoneIndex, bytes32 submissionRef)",
   "function requestChanges(uint256 milestoneIndex)",
   "function approveAndRelease(uint256 milestoneIndex)",
+  "function approvePartialRelease(uint256 milestoneIndex, uint256 amount)",
   "function claimTimeoutRelease(uint256 milestoneIndex)",
   "function claimNonDeliveryRefund()",
   "function cancelBeforeWork()",
@@ -267,6 +271,7 @@ export type EscrowWriteAction =
   | { name: "submit"; args: [bigint, Hex] }
   | { name: "requestChanges"; args: [bigint] }
   | { name: "approveAndRelease"; args: [bigint] }
+  | { name: "approvePartialRelease"; args: [bigint, bigint] }
   | { name: "claimTimeoutRelease"; args: [bigint] }
   | { name: "claimNonDeliveryRefund"; args: [] }
   | { name: "cancelBeforeWork"; args: [] }

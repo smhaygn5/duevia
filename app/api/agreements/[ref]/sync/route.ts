@@ -419,17 +419,18 @@ export async function POST(
         "MilestoneStarted",
         "MilestoneSubmitted",
         "ChangesRequested",
+        "MilestonePartiallyReleased",
         "MilestoneReleased",
       ].includes(event.eventName)
     ) {
       const milestoneIndex = Number(args.milestoneIndex);
       const milestone = await db
         .prepare(
-          `SELECT id, position FROM milestones
+          `SELECT id, position, amount_minor, released_amount_minor FROM milestones
            WHERE agreement_id = ? AND position = ? LIMIT 1`,
         )
         .bind(agreement.id, milestoneIndex + 1)
-        .first<{ id: string; position: number }>();
+        .first<{ id: string; position: number; amount_minor: string; released_amount_minor: string }>();
       if (!milestone) throw new Error("The onchain milestone was not found in Duevia.");
       milestoneId = milestone.id;
       detail = { milestonePosition: milestone.position };
@@ -511,6 +512,45 @@ export async function POST(
           revisionsUsed,
           reviewNote: input.reviewNote ?? null,
         };
+      } else if (event.eventName === "MilestonePartiallyReleased") {
+        if (!input.approvalChecklist?.length) {
+          return NextResponse.json(
+            { error: "approval_checklist_required", message: "Approval checklist is required before a partial settlement release." },
+            { status: 422 },
+          );
+        }
+        const amountMinor = BigInt(String(args.amount));
+        const remainingAmountMinor = BigInt(String(args.remainingAmount));
+        const previousReleased = BigInt(milestone.released_amount_minor ?? "0");
+        const milestoneAmount = BigInt(milestone.amount_minor);
+        const nextReleased = previousReleased + amountMinor;
+        if (
+          amountMinor <= 0n ||
+          nextReleased >= milestoneAmount ||
+          nextReleased + remainingAmountMinor !== milestoneAmount
+        ) {
+          return NextResponse.json(
+            { error: "partial_release_mismatch", message: "The partial settlement amount does not match this milestone." },
+            { status: 422 },
+          );
+        }
+        activityType = "milestone.partially_released";
+        updates.push(
+          db
+            .prepare(
+              `UPDATE milestones
+               SET released_amount_minor = ?, released_tx_hash = ?, updated_at = ?
+               WHERE id = ?`,
+            )
+            .bind(nextReleased.toString(), input.txHash, now, milestone.id),
+        );
+        detail = {
+          ...detail,
+          amountMinor: amountMinor.toString(),
+          releasedAmountMinor: nextReleased.toString(),
+          remainingAmountMinor: remainingAmountMinor.toString(),
+          approvalChecklist: input.approvalChecklist ?? [],
+        };
       } else {
         if (!input.approvalChecklist?.length) {
           return NextResponse.json(
@@ -523,7 +563,8 @@ export async function POST(
           db
             .prepare(
               `UPDATE milestones
-               SET state = 'released', released_tx_hash = ?, updated_at = ?
+               SET state = 'released', released_amount_minor = amount_minor,
+                   released_tx_hash = ?, updated_at = ?
                WHERE id = ?`,
             )
             .bind(input.txHash, now, milestone.id),

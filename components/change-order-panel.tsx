@@ -60,7 +60,7 @@ export function ChangeOrderPanel({ agreementRef }: { agreementRef: string }) {
     try {
       if (!wallet.address) throw new Error("Sign in with an agreement wallet first.");
       const id = crypto.randomUUID();
-      const signedAt = Date.now();
+      const signedAt = new Date().getTime();
       const message = changeOrderProposalMessage({ agreementRef, detail: form.detail, id, scope: form.scope as ChangeOrderScope, signedAt, signer: wallet.address, title: form.title });
       const signature = await wallet.signMessage(message);
       const response = await fetch(`/api/agreements/${agreementRef}/change-orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "create", id, ...form, signature, signedAt }) });
@@ -73,7 +73,7 @@ export function ChangeOrderPanel({ agreementRef }: { agreementRef: string }) {
     setBusy(true); setError(null);
     try {
       if (!wallet.address || !order.proposer_signature) throw new Error("This change order cannot be signed from this workspace.");
-      const signedAt = Date.now();
+      const signedAt = new Date().getTime();
       const message = changeOrderAcceptanceMessage({ agreementRef, detail: order.detail, id: order.id, proposalSignature: order.proposer_signature, scope: order.scope, signedAt, signer: wallet.address, title: order.title });
       const signature = await wallet.signMessage(message);
       const response = await fetch(`/api/agreements/${agreementRef}/change-orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "accept", id: order.id, signature, signedAt }) });

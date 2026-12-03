@@ -6,6 +6,7 @@ export function receiptTitle(type: string) {
     "milestone.submitted": "Milestone submitted",
     "milestone.changes_requested": "Changes requested",
     "milestone.released": "Milestone approved",
+    "milestone.partially_released": "Partial milestone release",
     "agreement.cancelled": "Agreement cancelled",
     "agreement.refunded": "Agreement refunded",
     "agreement.completed": "Agreement completed",
@@ -14,5 +15,5 @@ export function receiptTitle(type: string) {
 }
 
 export function isSettlementReceipt(type: string) {
-  return ["milestone.released", "agreement.refunded", "agreement.cancelled", "agreement.completed"].includes(type);
+  return ["milestone.released", "milestone.partially_released", "agreement.refunded", "agreement.cancelled", "agreement.completed"].includes(type);
 }

@@ -73,16 +73,12 @@ export async function GET(
     const detail = row.detail
       ? (JSON.parse(row.detail) as Record<string, unknown>)
       : {};
-    const amountMinor =
-      row.milestone_amount_minor ??
-      String(
-        detail.amountMinor ??
-          detail.refundedAmountMinor ??
-          detail.releasedAmountMinor ??
-          "0",
-      );
+    const amountMinor = row.type === "milestone.partially_released"
+      ? String(detail.amountMinor ?? "0")
+      : row.milestone_amount_minor ??
+        String(detail.amountMinor ?? detail.refundedAmountMinor ?? detail.releasedAmountMinor ?? "0");
     const recipient =
-      row.type === "milestone.released"
+      row.type === "milestone.released" || row.type === "milestone.partially_released"
         ? row.provider_address
         : row.type.includes("refund") || row.type.includes("cancel")
           ? row.client_address

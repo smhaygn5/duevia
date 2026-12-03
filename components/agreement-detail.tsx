@@ -44,6 +44,7 @@ type DetailModel = {
     title: string;
     description: string;
     amount: string;
+    releasedAmount: string;
     status: string;
     due: string;
     dueAt: number | null;
@@ -77,6 +78,7 @@ const demoModel: DetailModel = {
   contractAddress: demoAgreement.contractAddress,
   milestones: demoAgreement.milestones.map((milestone) => ({
     ...milestone,
+    releasedAmount: milestone.status === "released" ? milestone.amount : "0",
     dueAt: Date.parse(milestone.due),
     dependencyPosition: null,
     acceptanceChecklist: [milestone.description],
@@ -178,8 +180,7 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
           throw new Error(data.message ?? "Agreement not found.");
         }
         const released = data.milestones
-          .filter((milestone) => milestone.state === "released")
-          .reduce((sum, milestone) => sum + Number(milestone.amount ?? 0), 0);
+          .reduce((sum, milestone) => sum + Number(milestone.released_amount_minor ?? 0) / 1_000_000, 0);
         const total = Number(data.agreement.total_amount ?? 0);
         setDetail({
           publicRef: String(data.agreement.public_ref),
@@ -200,6 +201,7 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
             title: String(milestone.title),
             description: String(milestone.description),
             amount: Number(milestone.amount ?? 0).toLocaleString(),
+            releasedAmount: (Number(milestone.released_amount_minor ?? 0) / 1_000_000).toLocaleString(),
             status: String(milestone.state),
             due: new Date(Number(milestone.due_at)).toLocaleDateString("en", {
               month: "short",
@@ -434,7 +436,7 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
                       </small>
                       {milestone.releasedTxHash ? <a className="milestone-explorer-link" href={`${ARC.explorerUrl}/tx/${milestone.releasedTxHash}`} target="_blank" rel="noreferrer">View settlement on Arc Explorer <ExternalLink size={12} /></a> : null}
                     </div>
-                    <strong>{milestone.amount} USDC</strong>
+                    <strong>{milestone.releasedAmount !== "0" ? `${milestone.releasedAmount} / ${milestone.amount}` : milestone.amount} USDC</strong>
                   </article>
                 );
               })}

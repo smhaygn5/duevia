@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { formatUnits, parseUnits } from "viem";
 import { demoAgreement, demoDelivery } from "@/lib/demo-data";
 import {
   getCurrentMilestone,
@@ -31,7 +32,7 @@ import { contentHashLabel } from "@/lib/agreements/delivery-integrity";
 import { reviewWindow } from "@/lib/agreements/review-window";
 import { useWallet } from "./wallet-provider";
 
-type ReviewState = "review" | "changes" | "approve";
+type ReviewState = "review" | "changes" | "approve" | "partial";
 
 function checklistFromMilestone(value: unknown, fallback = "Delivery matches the agreed milestone scope.") {
   try {
@@ -50,6 +51,7 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
   const wallet = useWallet();
   const [state, setState] = useState<ReviewState>("review");
   const [feedback, setFeedback] = useState("");
+  const [partialAmount, setPartialAmount] = useState("");
   const [checkedChecklist, setCheckedChecklist] = useState<string[]>([]);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(
     null,
@@ -63,6 +65,7 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const isDemo = agreementRef.toUpperCase() === demoAgreement.publicRef;
+  const partialReleaseEnabled = process.env.NEXT_PUBLIC_DUEVIA_PARTIAL_RELEASES === "true";
   const currentMilestone = agreementData
     ? getCurrentMilestone(agreementData.milestones)
     : null;
@@ -195,12 +198,91 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
     }
   }
 
+  async function confirmPartialRelease() {
+    setError(null);
+    if (!checklistComplete) {
+      setError("Review every checklist item before releasing part of this milestone.");
+      return;
+    }
+    if (isDemo) {
+      router.push("/app/receipts/demo");
+      return;
+    }
+    if (
+      !wallet.address ||
+      !agreementData ||
+      !currentMilestone ||
+      !agreementData.agreement.contract_address
+    ) {
+      setError("The signed-in client and active escrow are required.");
+      return;
+    }
+    if (agreementData.agreement.current_role !== "client") {
+      setError("Only the client wallet can approve a partial settlement release.");
+      return;
+    }
+
+    let amountMinor: bigint;
+    try {
+      amountMinor = parseUnits(partialAmount.trim(), 6);
+    } catch {
+      setError("Enter a valid USDC amount with up to six decimal places.");
+      return;
+    }
+    if (amountMinor <= 0n || amountMinor >= remainingAmountMinor) {
+      setError(`Enter an amount greater than 0 and below ${remainingAmount}. Use full approval to release the rest.`);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await wallet.switchToArc();
+      const receipt = await writeEscrowAction(
+        wallet.address,
+        agreementData.agreement.contract_address,
+        {
+          name: "approvePartialRelease",
+          args: [BigInt(currentMilestone.position - 1), amountMinor],
+        },
+      );
+      await syncAgreementTransaction(
+        agreementRef,
+        receipt,
+        undefined,
+        undefined,
+        approvalChecklist.map((item) => item.label),
+      );
+      router.push(`/app/receipts/${receipt.transactionHash}`);
+    } catch (releaseError) {
+      setError(
+        releaseError instanceof Error
+          ? releaseError.message
+          : "The partial release could not be confirmed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const milestoneTitle = currentMilestone?.title ?? "Product build";
   const milestonePosition = currentMilestone?.position ?? 2;
   const milestoneCount = agreementData?.milestones.length ?? 3;
   const amount = currentMilestone
     ? `${Number(currentMilestone.amount).toLocaleString()} USDC`
     : demoDelivery.amount;
+  const milestoneAmountMinor = currentMilestone
+    ? BigInt(currentMilestone.amount_minor)
+    : 0n;
+  const alreadyReleasedMinor = currentMilestone
+    ? BigInt(currentMilestone.released_amount_minor ?? "0")
+    : 0n;
+  const remainingAmountMinor = milestoneAmountMinor - alreadyReleasedMinor;
+  const remainingAmount = currentMilestone
+    ? `${Number(formatUnits(remainingAmountMinor, 6)).toLocaleString()} USDC`
+    : demoDelivery.amount;
+  const partialReleaseMax = currentMilestone && remainingAmountMinor > 1n
+    ? formatUnits(remainingAmountMinor - 1n, 6)
+    : undefined;
   const provider = agreementData?.agreement.provider_address
     ? `${agreementData.agreement.provider_address.slice(0, 6)}…${agreementData.agreement.provider_address.slice(-4)}`
     : demoDelivery.provider;
@@ -316,7 +398,7 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
     },
     {
       id: "settlement",
-      label: `I understand this approval releases exactly ${amount} on Arc Testnet.`,
+      label: `I understand this approval releases the selected USDC amount on Arc Testnet.`,
       available: true,
     },
   ];
@@ -539,6 +621,15 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
                 <CheckCircle2 size={17} />
                 Approve milestone
               </button>
+              {partialReleaseEnabled ? (
+                <button
+                  className="button button-quiet"
+                  type="button"
+                  onClick={() => setState("partial")}
+                >
+                  Release part of this milestone
+                </button>
+              ) : null}
               <button
                 className="button button-reject"
                 type="button"
@@ -665,6 +756,76 @@ export function ReviewPanel({ agreementRef }: { agreementRef: string }) {
                   ? "The demo creates a receipt without moving real funds."
                   : "The confirmed transaction becomes a verifiable receipt."}
               </small>
+            </>
+          )}
+
+          {state === "partial" && (
+            <>
+              <button
+                className="decision-back"
+                type="button"
+                onClick={() => setState("review")}
+              >
+                <ArrowLeft size={14} />
+                Decision
+              </button>
+              <span className="review-decision-icon approve">
+                <CheckCircle2 size={22} />
+              </span>
+              <h2>Release part of the milestone</h2>
+              <p>
+                Approve completed work now while the remaining amount stays locked
+                in this milestone for review or a later release.
+              </p>
+              <div className="confirm-release">
+                <div><span>Milestone value</span><strong>{amount}</strong></div>
+                <div><span>Already released</span><strong>{currentMilestone ? `${Number(formatUnits(alreadyReleasedMinor, 6)).toLocaleString()} USDC` : "0 USDC"}</strong></div>
+                <div><span>Still protected</span><strong>{remainingAmount}</strong></div>
+              </div>
+              <label className="field">
+                <span>Amount to release now (USDC)</span>
+                <input
+                  inputMode="decimal"
+                  max={partialReleaseMax}
+                  min="0.000001"
+                  placeholder="0.00"
+                  value={partialAmount}
+                  onChange={(event) => setPartialAmount(event.target.value)}
+                />
+                <small>Choose less than the protected balance. Full release advances to the next milestone.</small>
+              </label>
+              <section className="approval-checklist" aria-label="Partial approval checklist">
+                <header>
+                  <div>
+                    <span>Approval checklist</span>
+                    <p>Confirm the completed portion before USDC is released.</p>
+                  </div>
+                  <strong>{checkedChecklist.length} / {approvalChecklist.length}</strong>
+                </header>
+                <div>
+                  {approvalChecklist.map((item) => (
+                    <label className={item.available ? "" : "unavailable"} key={item.id}>
+                      <input
+                        type="checkbox"
+                        checked={checkedChecklist.includes(item.id)}
+                        disabled={!item.available || busy}
+                        onChange={() => toggleChecklistItem(item.id)}
+                      />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+              {error && <div className="form-error" role="alert">{error}</div>}
+              <button
+                className="button button-approve decision-submit"
+                type="button"
+                disabled={busy || !checklistComplete || !partialAmount.trim()}
+                onClick={() => void confirmPartialRelease()}
+              >
+                {busy ? "Confirming on Arc..." : "Confirm partial release"}
+              </button>
+              <small className="decision-footnote">A partial release does not close the milestone or unlock its remaining USDC.</small>
             </>
           )}
         </aside>

@@ -151,6 +151,7 @@ export const milestones = sqliteTable(
       .$type<MilestoneState>()
       .notNull()
       .default("pending"),
+    releasedAmountMinor: text("released_amount_minor").notNull().default("0"),
     releasedTxHash: text("released_tx_hash"),
     ...timestamps,
   },
