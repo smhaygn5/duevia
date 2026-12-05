@@ -27,6 +27,7 @@ import { PayoutRecipientPanel } from "./payout-recipient-panel";
 import { DisputeResolutionRoom } from "./dispute-resolution-room";
 import { agreementBriefFilename, agreementBriefText } from "@/lib/agreements/brief-export";
 import { deliveryPulse } from "@/lib/agreements/delivery-pulse";
+import { counterpartyReminder } from "@/lib/agreements/counterparty-reminder";
 import { ARC } from "@/lib/arc/config";
 
 type DetailModel = {
@@ -127,6 +128,7 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
   const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
   const [proofCopyState, setProofCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [reminderCopyState, setReminderCopyState] = useState<"idle" | "copied" | "error">("idle");
 
   async function copyProofLink(publicRef: string) {
     try {
@@ -161,6 +163,17 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function copyCounterpartyReminder(message: string) {
+    try {
+      await navigator.clipboard.writeText(message);
+      setReminderCopyState("copied");
+      window.setTimeout(() => setReminderCopyState("idle"), 1_800);
+    } catch {
+      setReminderCopyState("error");
+      window.setTimeout(() => setReminderCopyState("idle"), 3_500);
+    }
   }
 
   useEffect(() => {
@@ -334,6 +347,15 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
     submittedAt: milestone.submittedAt ?? null,
     title: milestone.title,
   })));
+  const reminder = typeof window === "undefined" ? null : counterpartyReminder({
+    agreementRef: detail.publicRef,
+    agreementStatus: detail.status,
+    agreementTitle: detail.title,
+    counterparty: detail.counterparty,
+    currentRole: detail.currentRole,
+    milestone: current,
+    url: new URL(`/app/agreements/${detail.publicRef.toLowerCase()}`, window.location.origin).toString(),
+  });
 
   return (
     <>
@@ -556,6 +578,23 @@ export function AgreementDetail({ agreementRef }: { agreementRef: string }) {
                 Duevia will update this agreement after Arc confirms it.
               </p>
             </>
+          )}
+          {reminder && (
+            <section className="counterparty-reminder" aria-label="Counterparty reminder">
+              <div>
+                <span>Counterparty reminder</span>
+                <strong>{reminder.action}</strong>
+                <p>Copy a concise, action-aware note and send it through your usual channel.</p>
+              </div>
+              <button
+                className={`counterparty-reminder-copy${reminderCopyState === "error" ? " error" : ""}`}
+                type="button"
+                onClick={() => void copyCounterpartyReminder(reminder.message)}
+              >
+                {reminderCopyState === "copied" ? <Check size={14} /> : <Copy size={14} />}
+                {reminderCopyState === "copied" ? "Reminder copied" : reminderCopyState === "error" ? "Copy unavailable" : "Copy reminder"}
+              </button>
+            </section>
           )}
           <div className="action-facts">
             <div>

@@ -2946,6 +2946,15 @@ button:disabled,
   min-height: 46px;
 }
 
+.counterparty-reminder { background: color-mix(in srgb, var(--accent) 6%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); border-radius: 12px; display: grid; gap: 12px; margin-top: 18px; padding: 13px; }
+.counterparty-reminder > div { display: grid; gap: 5px; }
+.counterparty-reminder span { color: var(--accent-bright); font-size: 12px; font-weight: 750; letter-spacing: .045em; text-transform: uppercase; }
+.counterparty-reminder strong { font-size: 13px; line-height: 1.35; }
+.counterparty-reminder p { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 0; }
+.counterparty-reminder-copy { align-items: center; background: var(--surface-raised); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 9px; color: var(--accent-bright); cursor: pointer; display: inline-flex; font: inherit; font-size: 12px; font-weight: 700; gap: 6px; justify-content: center; min-height: 34px; padding: 0 10px; }
+.counterparty-reminder-copy:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised)); }
+.counterparty-reminder-copy.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); color: var(--danger); }
+
 .funding-layout {
   align-items: start;
   display: grid;
